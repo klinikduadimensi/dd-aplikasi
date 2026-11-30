@@ -156,6 +156,20 @@
     body.app-on { overflow: hidden; }
     body.app-on .side, body.app-on .main { display: none; }
 
+    /* ---------- tes CBT di dalam halaman (alamat tetap aplikasi.duadimensi.my.id) ---------- */
+    .tesLayar { position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; background: #fff; }
+    .tesLayar[hidden] { display: none; }
+    .tesBar { display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+      background: var(--primary); color: #fff; }
+    .tesBar b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; }
+    .tesBar button, .tesBar a { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.4);
+      background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+    .tesBar button:focus-visible, .tesBar a:focus-visible { outline: 3px solid #a5dbff; outline-offset: 2px; }
+    #tesFrame { flex: 1; width: 100%; border: 0; background: #fff; }
+    @media (max-width: 420px) { .tesBar a { display: none; } }
+    @media (prefers-color-scheme: dark) { #tesFrame, .tesLayar { background: #0b1220; } }
+
     /* ---------- loading: blob warna logo (merah, biru, biru muda) ---------- */
     .loader {
       position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 22px;
@@ -407,6 +421,15 @@
   <canvas id="cv" hidden></canvas>
   <input type="file" id="fFoto" accept="image/*" capture="environment" hidden>
 
+  <div class="tesLayar" id="vTes" role="dialog" aria-modal="true" aria-labelledby="tesJudul" hidden>
+    <div class="tesBar">
+      <button type="button" id="bTutupTes">← Kembali</button>
+      <b id="tesJudul">Tes</b>
+      <a id="tesTabBaru" href="#" target="_blank" rel="noopener">Buka di tab baru</a>
+    </div>
+    <iframe id="tesFrame" title="Tes Dua Dimensi" allow="fullscreen; clipboard-write"></iframe>
+  </div>
+
   <iframe id="appFrame" title="Aplikasi Dua Dimensi" hidden
           allow="camera; geolocation; clipboard-write; fullscreen"></iframe>
 
@@ -505,7 +528,38 @@
       else if (d.dd === 'token' && typeof d.tok === 'string' && d.tok.length < 600 && APP_AKTIF) simpan('ddTok_' + APP_AKTIF, d.tok);
       else if (d.dd === 'perluLogin') tutupApp(typeof d.pesan === 'string' ? d.pesan.slice(0, 200) : '');
       else if (d.dd === 'scan') { peminta = { win: e.source, asal: e.origin }; bukaScan(); }
+      else if (d.dd === 'bukaTes' && typeof d.url === 'string') { balas({ dd: 'tesDibuka' }); bukaTes(d.url, typeof d.judul === 'string' ? d.judul : ''); }
       else if (d.dd === 'lokasi') ambilLokasi().then(function(lok){ balas({ dd: 'lokasi', id: d.id, lok: lok }); });
+    });
+
+    /* ================= TES CBT DI DALAM HALAMAN =================
+       Aplikasi siswa meminta membuka link tes. Tes ditampilkan memenuhi layar di halaman ini,
+       jadi alamat di browser tetap aplikasi.duadimensi.my.id. Tombol Kembali (atau tombol back HP)
+       menutup tes dan kembali ke aplikasi. Hanya situs yang ada di daftar ini yang boleh dibuka. */
+    var TES_BOLEH = /^https:\/\/([a-z0-9-]+\.)*duadimensi\.my\.id(\/|$)/i;
+    function bukaTes(url, judul){
+      url = String(url).slice(0, 1000);
+      if (!TES_BOLEH.test(url)) { window.open(url, '_blank', 'noopener'); return; }   // situs lain: tab baru
+      $('tesJudul').textContent = judul || 'Tes';
+      $('tesTabBaru').href = url;
+      $('tesFrame').src = url;
+      $('vTes').hidden = false;
+      $('bTutupTes').focus();
+      history.pushState({ tes: 1 }, '', location.href);   // tombol back HP menutup tes, bukan keluar aplikasi
+    }
+    function tutupTes(dariBack){
+      if ($('vTes').hidden) return;
+      $('vTes').hidden = true;
+      $('tesFrame').src = 'about:blank';
+      if (!dariBack && history.state && history.state.tes) history.back();
+    }
+    $('bTutupTes').addEventListener('click', function(){
+      if (confirm('Tutup tes dan kembali ke aplikasi? Pastikan jawaban sudah dikumpulkan.')) tutupTes(false);
+    });
+    window.addEventListener('popstate', function(){
+      if ($('vTes').hidden) return;
+      if (confirm('Tutup tes dan kembali ke aplikasi? Pastikan jawaban sudah dikumpulkan.')) tutupTes(true);
+      else history.pushState({ tes: 1 }, '', location.href);
     });
 
     function ambilLokasi(){
