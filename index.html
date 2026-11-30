@@ -515,7 +515,7 @@
       try { w.postMessage(pesan, '*'); } catch(e){}
       try { for (var i = 0; i < w.length; i++) siarkan(w[i], pesan); } catch(e){}
     }
-    function umumkanPortal(){ siarkan($('appFrame').contentWindow, { dd: 'portal' }); }
+    function umumkanPortal(){ siarkan($('appFrame').contentWindow, { dd: 'portal', fitur: 'tes' }); }
     $('appFrame').addEventListener('load', umumkanPortal);
     /* Aplikasi siswa kadang baru siap setelah halaman induk selesai dimuat, jadi pengumuman diulang
        tiap detik selama aplikasi terbuka. Pesan ini murah dan membuat jabat tangan tidak pernah terlewat. */
@@ -524,11 +524,11 @@
     window.addEventListener('message', function(e){
       if (!GAS_ASAL.test(e.origin) || !e.data || typeof e.data !== 'object') return;
       var d = e.data, balas = function(m){ try { e.source.postMessage(m, e.origin); } catch(x){} };
-      if (d.dd === 'halo') balas({ dd: 'portal', tok: APP_AKTIF === 'siswa' ? (baca('ddTok_siswa') || '') : '' });
+      if (d.dd === 'halo') balas({ dd: 'portal', fitur: 'tes', tok: APP_AKTIF === 'siswa' ? (baca('ddTok_siswa') || '') : '' });
       else if (d.dd === 'token' && typeof d.tok === 'string' && d.tok.length < 600 && APP_AKTIF) simpan('ddTok_' + APP_AKTIF, d.tok);
       else if (d.dd === 'perluLogin') tutupApp(typeof d.pesan === 'string' ? d.pesan.slice(0, 200) : '');
       else if (d.dd === 'scan') { peminta = { win: e.source, asal: e.origin }; bukaScan(); }
-      else if (d.dd === 'bukaTes' && typeof d.url === 'string') { balas({ dd: 'tesDibuka' }); bukaTes(d.url, typeof d.judul === 'string' ? d.judul : ''); }
+      else if (d.dd === 'bukaTes' && typeof d.url === 'string') bukaTes(d.url, typeof d.judul === 'string' ? d.judul : '');
       else if (d.dd === 'lokasi') ambilLokasi().then(function(lok){ balas({ dd: 'lokasi', id: d.id, lok: lok }); });
     });
 
