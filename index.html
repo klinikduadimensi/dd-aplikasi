@@ -6,7 +6,14 @@
   <title>Masuk – Dua Dimensi</title>
   <meta name="description" content="Masuk ke aplikasi siswa dan pengajar/staff Klinik Edukasi Dua Dimensi.">
   <meta name="theme-color" content="#0e58a6">
-  <link rel="icon" href="https://lh3.googleusercontent.com/d/1dTrVKp_hcT0b8szBekawEW7E6EcxJ43a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dua Dimensi">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -24,6 +31,8 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; min-height: 100%; }
+    html, body { overflow-x: hidden; }   /* hiasan latar tidak boleh membuat halaman tergeser ke samping di HP */
+    @supports (overflow-x: clip) { html, body { overflow-x: clip; } }
     body {
       font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
       color: var(--ink); background: var(--bg); line-height: 1.5;
@@ -149,6 +158,18 @@
     .btn:active { transform: scale(.99); }
     .btn[disabled] { opacity: .75; cursor: default; }
 
+    /* tombol "Pasang aplikasi" (muncul kalau browser mendukung / di iPhone) */
+    .pasang {
+      width: 100%; height: 46px; margin-top: 12px; border: 1.5px solid var(--line); border-radius: 14px;
+      background: transparent; color: var(--primary); font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, border-color .15s;
+    }
+    .pasang:hover { background: var(--primary-soft); border-color: var(--primary); }
+    .pasang svg { width: 19px; height: 19px; }
+    .pasang:focus-visible { outline: 3px solid rgba(14,88,166,.45); outline-offset: 2px; }
+    .iosHint { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--primary-soft); font-size: .85rem; line-height: 1.55; }
+    .iosHint b { white-space: nowrap; }
+    .iosHint svg { width: 16px; height: 16px; vertical-align: -3px; }
     .err { background: var(--err-bg); color: var(--err); border-radius: 12px; padding: 11px 14px; font-size: .9rem; margin-top: 14px; }
     .note { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 20px; }
     .alt { text-align: center; font-size: .82rem; margin-top: 10px; }
@@ -354,7 +375,7 @@
   <aside class="side">
     <div class="ambient" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span><span class="a4"></span><span class="a5"></span></div>
     <div>
-      <div class="logo"><img src="https://lh3.googleusercontent.com/d/1dTrVKp_hcT0b8szBekawEW7E6EcxJ43a" alt="Logo Dua Dimensi" referrerpolicy="no-referrer"></div>
+      <div class="logo"><img src="icons/logo.svg" alt="Logo Dua Dimensi"></div>
       <h1>Halo, Sobat <em>Dua Dimensi</em></h1>
       <p class="lead">Masuk sekali untuk melihat jadwal, presensi, nilai, dan laporan belajar, langsung dari HP atau laptop.</p>
       <ul class="points">
@@ -399,6 +420,16 @@
       </label>
       <button class="btn" id="bMasuk" type="submit">Masuk</button>
       <div class="err" id="err" role="alert" hidden></div>
+
+      <button type="button" class="pasang" id="bPasang" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+        Pasang aplikasi Dua Dimensi
+      </button>
+      <div class="iosHint" id="iosHint" hidden>
+        Untuk memasang di iPhone/iPad: buka halaman ini di <b>Safari</b>, ketuk tombol
+        <b>Bagikan <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></b>,
+        lalu pilih <b>Tambahkan ke Layar Utama</b>.
+      </div>
 
       <div class="note" id="note"></div>
       <div class="alt" hidden>Ada kendala? <a id="altLink" href="#" target="_self">Buka halaman login aplikasi langsung</a></div>
@@ -677,6 +708,31 @@
         }).catch(function(){ $('scanMsg').textContent = 'Gagal membaca foto. Periksa internet lalu coba lagi.'; });
       };
       img.src = url;
+    });
+
+    /* ================= PASANG SEBAGAI APLIKASI =================
+       Android & Chrome laptop: tombol memakai jendela pasang bawaan browser.
+       iPhone/iPad: tidak ada pemasangan otomatis, jadi tampil petunjuk "Tambahkan ke Layar Utama".
+       Tombol disembunyikan kalau aplikasi sudah dipasang / sedang dibuka sebagai aplikasi. */
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+    }
+    var tawarPasang = null;
+    var sudahAplikasi = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    var diIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!sudahAplikasi && diIOS) $('bPasang').hidden = false;
+    window.addEventListener('beforeinstallprompt', function(e){
+      e.preventDefault(); tawarPasang = e;
+      if (!sudahAplikasi) $('bPasang').hidden = false;
+    });
+    window.addEventListener('appinstalled', function(){ tawarPasang = null; $('bPasang').hidden = true; $('iosHint').hidden = true; });
+    $('bPasang').addEventListener('click', function(){
+      if (tawarPasang) {
+        tawarPasang.prompt();
+        tawarPasang.userChoice.then(function(){ tawarPasang = null; }).catch(function(){});
+      } else if (diIOS) {
+        $('iosHint').hidden = !$('iosHint').hidden;
+      }
     });
 
     function masukTersimpan(){
