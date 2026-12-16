@@ -133,6 +133,11 @@
       outline: 3px solid rgba(14,88,166,.45); outline-offset: 2px;
     }
     .hint { font-size: .8rem; color: var(--muted); margin: 6px 2px 0; }
+    /* "Ingat saya" (khusus pengajar/staff) */
+    .ingat { display: flex; align-items: flex-start; gap: 10px; margin: 2px 2px 14px; font-weight: 600; font-size: .9rem; cursor: pointer; }
+    .ingat input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+    .ingat small { display: block; font-weight: 500; font-size: .78rem; color: var(--muted); margin-top: 2px; }
+    .ingat input:focus-visible { outline: 3px solid rgba(14,88,166,.45); outline-offset: 2px; }
 
     .btn {
       width: 100%; height: 54px; margin-top: 8px; border: 0; border-radius: 14px;
@@ -388,11 +393,15 @@
         <div class="hint" id="hint"></div>
       </div>
 
+      <label class="ingat" id="wIngat" for="fIngat">
+        <input type="checkbox" id="fIngat">
+        <span>Ingat saya di perangkat ini (60 hari)<small id="ingatNote"></small></span>
+      </label>
       <button class="btn" id="bMasuk" type="submit">Masuk</button>
       <div class="err" id="err" role="alert" hidden></div>
 
       <div class="note" id="note"></div>
-      <div class="alt">Ada kendala? <a id="altLink" href="#" target="_self">Buka halaman login aplikasi langsung</a></div>
+      <div class="alt" hidden>Ada kendala? <a id="altLink" href="#" target="_self">Buka halaman login aplikasi langsung</a></div>
       <div class="foot">© <span class="yr"></span> Klinik Edukasi Dua Dimensi</div>
     </form>
   </main>
@@ -457,6 +466,14 @@
     document.querySelectorAll('.yr').forEach(function(e){ e.textContent = new Date().getFullYear(); });
 
     var PERAN = 'siswa';
+    /* Login pengajar/staff "ingat saya": token 60 hari disimpan di halaman ini (bukan di bingkai Google,
+       karena Safari iPhone sering memblokir penyimpanan di bingkai). Setiap kali dibuka, token ditukar
+       dengan kode masuk sekali pakai. Token batal sendiri kalau password diganti, akun dinonaktifkan,
+       atau pengajar menekan "Keluar" / "Keluar semua". */
+    var KUNCI_INGAT = 'ddIngat_pengajar';
+    /* Siswa: login 60 hari diatur aplikasi siswa sendiri (token disimpan halaman ini lewat pesan "token").
+       '0' = siswa memilih tidak diingat, jadi token tidak disimpan dan aplikasi tidak dibuka otomatis. */
+    var KUNCI_INGAT_SISWA = 'ddIngatSiswa';
     function pilihPeran(r){
       PERAN = r; simpan('ddPeran', r);
       var a = APPS[r];
@@ -470,10 +487,20 @@
       $('altLink').href = a.url;
       $('fId').value = baca('ddId_' + r) || '';
       $('fPw').value = ''; setMata(false);
+      // siswa: tercentang dari awal (kecuali terakhir sengaja tidak dicentang); pengajar/staff: tidak tercentang
+      $('fIngat').checked = r === 'siswa' ? baca(KUNCI_INGAT_SISWA) !== '0' : false;
+      $('ingatNote').textContent = r === 'siswa'
+        ? 'Hapus centang kalau memakai HP atau komputer orang lain.'
+        : 'Jangan dicentang di komputer kantor yang dipakai bergantian.';
       sembunyiErr();
     }
     document.querySelectorAll('.role button').forEach(function(b){
-      b.addEventListener('click', function(){ pilihPeran(b.dataset.role); $('fId').focus(); });
+      b.addEventListener('click', function(){
+        pilihPeran(b.dataset.role);
+        if (b.dataset.role === 'pengajar' && baca(KUNCI_INGAT)) masukTersimpan();
+        else if (b.dataset.role === 'siswa' && baca('ddTok_siswa') && baca(KUNCI_INGAT_SISWA) !== '0') bukaApp('siswa', '');
+        else $('fId').focus();
+      });
     });
     pilihPeran(baca('ddPeran') === 'pengajar' ? 'pengajar' : 'siswa');
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ document.documentElement.classList.remove('awal'); }); });
@@ -525,8 +552,11 @@
       if (!GAS_ASAL.test(e.origin) || !e.data || typeof e.data !== 'object') return;
       var d = e.data, balas = function(m){ try { e.source.postMessage(m, e.origin); } catch(x){} };
       if (d.dd === 'halo') balas({ dd: 'portal', fitur: 'tes', tok: APP_AKTIF === 'siswa' ? (baca('ddTok_siswa') || '') : '' });
-      else if (d.dd === 'token' && typeof d.tok === 'string' && d.tok.length < 600 && APP_AKTIF) simpan('ddTok_' + APP_AKTIF, d.tok);
+      else if (d.dd === 'token' && typeof d.tok === 'string' && d.tok.length < 600 && APP_AKTIF) {
+        if (!(APP_AKTIF === 'siswa' && baca(KUNCI_INGAT_SISWA) === '0')) simpan('ddTok_' + APP_AKTIF, d.tok);
+      }
       else if (d.dd === 'perluLogin') tutupApp(typeof d.pesan === 'string' ? d.pesan.slice(0, 200) : '');
+      else if (d.dd === 'lupakanPengajar') simpan(KUNCI_INGAT, null);   // pengajar menekan Keluar / sesi tidak berlaku
       else if (d.dd === 'scan') { peminta = { win: e.source, asal: e.origin }; bukaScan(); }
       else if (d.dd === 'bukaTes' && typeof d.url === 'string') bukaTes(d.url, typeof d.judul === 'string' ? d.judul : '');
       else if (d.dd === 'lokasi') ambilLokasi().then(function(lok){ balas({ dd: 'lokasi', id: d.id, lok: lok }); });
@@ -649,8 +679,34 @@
       img.src = url;
     });
 
+    function masukTersimpan(){
+      var tok = baca(KUNCI_INGAT);
+      if (!tok) return false;
+      sembunyiErr(); sibuk(true); loading('Membuka aplikasi pengajar/staff…');
+      fetch(APPS.pengajar.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ aksi: 'tukar', tok: tok }) })
+        .then(function(r){ return r.json(); })
+        .then(function(r){
+          sibuk(false);
+          if (r && r.ok && r.kode){ pilihPeran('pengajar'); bukaApp('pengajar', '?masuk=' + encodeURIComponent(r.kode)); return; }
+          if (r && r.habis) simpan(KUNCI_INGAT, null);
+          history.replaceState(null, '', location.pathname + location.search);
+          pilihPeran('pengajar');
+          tampilErr((r && r.pesan) || 'Login tersimpan sudah tidak berlaku. Silakan masuk lagi.');
+        })
+        .catch(function(){
+          sibuk(false);
+          history.replaceState(null, '', location.pathname + location.search);
+          pilihPeran('pengajar');
+          tampilErr('Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.');
+        });
+      return true;
+    }
+
     var awal = location.hash.replace('#', '');
-    if (APPS[awal]) bukaApp(awal, '');
+    if ((awal === 'pengajar' || (!APPS[awal] && PERAN === 'pengajar')) && baca(KUNCI_INGAT)) masukTersimpan();
+    else if (APPS[awal]) bukaApp(awal, '');
+    else if (PERAN === 'siswa' && baca('ddTok_siswa') && baca(KUNCI_INGAT_SISWA) !== '0') bukaApp('siswa', '');   // login siswa tersimpan
 
     var MATA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     var MATA_TUTUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg>';
@@ -684,11 +740,16 @@
       sibuk(true);
       // text/plain supaya tidak memicu preflight CORS di Google Apps Script
       fetch(a.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ aksi: 'login', id: id, pw: pw }) })
+        body: JSON.stringify({ aksi: 'login', id: id, pw: pw, ingat: PERAN === 'pengajar' && $('fIngat').checked }) })
         .then(function(r){ return r.json(); })
         .then(function(r){
           if (!r || !r.ok){ sibuk(false); tampilErr((r && r.pesan) || 'Gagal masuk.'); $('fPw').select(); return; }
           simpan('ddId_' + PERAN, id);
+          if (PERAN === 'pengajar') simpan(KUNCI_INGAT, r.ingat && /^I\./.test(r.ingat) ? r.ingat : null);
+          if (PERAN === 'siswa') {
+            simpan(KUNCI_INGAT_SISWA, $('fIngat').checked ? '1' : '0');
+            if (!$('fIngat').checked) simpan('ddTok_siswa', null);
+          }
           $('fPw').value = '';
           $('bMasuk').disabled = false; $('bMasuk').textContent = 'Masuk';
           bukaApp(PERAN, '?masuk=' + encodeURIComponent(r.kode));
