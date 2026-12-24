@@ -371,6 +371,32 @@
       .loader p { color: #a5dbff; }
       #appFrame { background: #0b1220; }
     }
+    /* ================= UCAPAN HARI RAYA (panel biru) ================= */
+    aside.side > .uGbr.uGbr { position: absolute; z-index: 1; right: 28px; bottom: 0; height: min(38vh, 340px); aspect-ratio: 150 / 242; pointer-events: none; width: auto; max-width: none; margin: 0; }
+    .uGbr svg { display: block; width: 100%; height: 100%; }
+    .uSapa { font-size: 1.05rem; font-weight: 700; color: #cfe8ff; margin: 0 0 6px; }
+    .side.raya h1 { overflow-wrap: anywhere; }
+    @media (max-width: 1100px) {
+      .side.raya .points { display: none; }
+      aside.side > .uGbr.uGbr { right: 14px; height: min(34vh, 240px); }
+      .side.raya .copy { max-width: 210px; }
+    }
+    @media (min-width: 861px) and (max-width: 1100px), (min-width: 861px) and (max-height: 760px) {
+      .side.raya .points { display: none; }
+      .side.raya > div:not(.ambient):not(.uGbr) { padding-right: 60px; margin-bottom: 90px; }
+      aside.side > .uGbr.uGbr { height: min(32vh, 220px); }
+    }
+    @media (max-width: 860px) {
+      .side.raya > div:not(.ambient):not(.uGbr) { padding-right: 150px; }
+      aside.side > .uGbr.uGbr { right: 40px; bottom: 60px; height: 220px; }
+      .side.raya .uSapa { margin-top: 18px; } .side.raya h1 { margin-top: 0; }
+    }
+    @media (max-width: 600px) {
+      .side.raya > div:not(.ambient):not(.uGbr) { text-align: left; align-items: flex-start; padding-right: 116px; }
+      aside.side > .uGbr.uGbr { right: 12px; bottom: 44px; height: 188px; }
+      .side.raya .uSapa { font-size: .9rem; margin-top: 14px; }
+      .side.raya p.lead { display: block; font-size: .9rem; }
+    }
   </style>
 </head>
 <body>
@@ -379,14 +405,16 @@
     <div class="ambient" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span><span class="a4"></span><span class="a5"></span></div>
     <div>
       <div class="logo"><img src="icons/logo.svg" alt="Logo Dua Dimensi"></div>
-      <h1>Halo, Sobat <em>Dua Dimensi</em></h1>
-      <p class="lead">Masuk sekali untuk melihat jadwal, presensi, nilai, dan laporan belajar, langsung dari HP atau laptop.</p>
+      <p class="uSapa" id="uSapa" hidden>Halo, Sobat Dua Dimensi</p>
+      <h1 id="uJudul">Halo, Sobat <em>Dua Dimensi</em></h1>
+      <p class="lead" id="uPesan">Masuk sekali untuk melihat jadwal, presensi, nilai, dan laporan belajar, langsung dari HP atau laptop.</p>
       <ul class="points">
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>Jadwal kelas selalu terbaru</li>
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></span>Presensi scan QR di cabang</li>
         <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Nilai dan laporan siswa</li>
       </ul>
     </div>
+    <div class="uGbr" id="uGbr" aria-hidden="true" hidden></div>
     <small class="copy">© <span class="yr"></span> Klinik Edukasi Dua Dimensi · Yogyakarta</small>
   </aside>
 
@@ -565,6 +593,7 @@
       loading(''); sibuk(false);
       pilihPeran(r);
       if (pesan) tampilErr(pesan);
+      muatUcapan();
     }
     /* ================= PEMINDAI QR UNTUK APLIKASI SISWA =================
        Aplikasi siswa (di dalam bingkai Google) meminta kamera/lokasi lewat pesan.
@@ -766,6 +795,51 @@
     if ((awal === 'pengajar' || (!APPS[awal] && PERAN === 'pengajar')) && baca(KUNCI_INGAT)) masukTersimpan();
     else if (APPS[awal]) bukaApp(awal, '');
     else if (PERAN === 'siswa' && baca('ddTok_siswa') && baca(KUNCI_INGAT_SISWA) !== '0') bukaApp('siswa', '');   // login siswa tersimpan
+
+    /* ================= UCAPAN HARI RAYA =================
+       Daftarnya dari tab UCAPAN di DATA PUSAT (lewat aplikasi siswa), sama dengan yang tampil di beranda siswa.
+       Yang disimpan di HP: ucapan 14 hari ke depan, supaya langsung tampil tanpa menunggu server. Diperbarui paling
+       cepat tiap 3 jam. Kalau server tidak menjawab, halaman tampil seperti biasa.
+       Mencoba sebelum harinya: buka aplikasi.duadimensi.my.id/?uji=2026-12-25 */
+    var GBR_UCAPAN = {
+      'NATAL': '<rect x="304" y="236" width="16" height="50" fill="#7A4A2B"/><path d="M312 150 366 246H258Z" fill="#17734F"/><path d="M312 116 354 194H270Z" fill="#1E8A60"/><path d="M312 84 342 146H282Z" fill="#27A273"/><path transform="translate(312 74) scale(1.15)" d="m0-15 4.4 9.6 10.5 1.3-7.7 7.3 2 10.4L0 8.6l-9.2 5 2-10.4-7.7-7.3 10.5-1.3Z" fill="#FFD166"/><g fill="#FF5A52"><circle cx="300" cy="138" r="5"/><circle cx="332" cy="182" r="5.5"/><circle cx="282" cy="228" r="6"/></g><g fill="#FFD166"><circle cx="320" cy="122" r="4"/><circle cx="294" cy="180" r="5"/><circle cx="318" cy="218" r="5.5"/><circle cx="346" cy="234" r="5"/></g>',
+      'TAHUN BARU': '<g fill="none"><circle cx="308" cy="104" r="38" stroke="#FFD166" stroke-width="26" stroke-dasharray="3 11.92"/><circle cx="308" cy="104" r="16" stroke="#fff" stroke-width="8" stroke-dasharray="2.5 7.55"/><circle cx="350" cy="190" r="20" stroke="#FF8A7A" stroke-width="16" stroke-dasharray="2.5 7.97"/><circle cx="264" cy="190" r="17" stroke="#9BD3FF" stroke-width="13" stroke-dasharray="2.5 8.18"/></g><g stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 7"><path d="M308 164v110" stroke="#FFD166"/><path d="M350 224v50" stroke="#FF8A7A"/><path d="M264 220v54" stroke="#9BD3FF"/></g>',
+      'IDUL FITRI': '<path transform="translate(28 34) scale(.82)" d="M284 34a42 42 0 1 0 42 62 34 34 0 1 1-42-62Z" fill="#FFD166"/><path d="M344 44v70" stroke="#CDE6FF" stroke-width="2"/><g transform="translate(-2 32)"><g transform="rotate(45 346 112)"><rect x="324" y="90" width="44" height="44" rx="4" fill="#7CC36A"/><path d="M324 101h11v11h-11ZM346 101h11v11h-11ZM335 90h11v11h-11ZM357 90h11v11h-11ZM335 112h11v11h-11ZM357 112h11v11h-11ZM324 123h11v11h-11ZM346 123h11v11h-11Z" fill="#D9EE9C"/></g><path d="M340 144l-8 26M346 144v32M352 144l8 26" stroke="#7CC36A" stroke-width="3.5" stroke-linecap="round"/></g><g fill="#4d92dc"><path d="M238 286v-20h20c0-20 16-26 30-40 14 14 30 20 30 40h66v20Z"/></g><circle cx="288" cy="222" r="3.5" fill="#FFD166"/>',
+      'ISLAMI': '<path transform="translate(60 26) scale(.9)" d="M284 34a42 42 0 1 0 42 62 34 34 0 1 1-42-62Z" fill="#FFD166"/><path transform="translate(346 86) scale(.7)" d="m0-15 4.4 9.6 10.5 1.3-7.7 7.3 2 10.4L0 8.6l-9.2 5 2-10.4-7.7-7.3 10.5-1.3Z" fill="#FFD166"/><g fill="#4d92dc"><path d="M270 286v-46c0-26 22-32 41-52 19 20 41 26 41 52v46Z"/><path d="M244 286v-76l8-18 8 18v76ZM362 286v-76l8-18 8 18v76Z"/></g><path d="M300 286v-22c0-8 5-13 11-17 6 4 11 9 11 17v22Z" fill="#0b4a8c"/><circle cx="311" cy="182" r="4" fill="#FFD166"/>',
+      'IMLEK': '<g transform="translate(284 84) scale(1)"><path d="M0-90V0" stroke="#FFD166" stroke-width="2.5"/><rect x="-14" y="-4" width="28" height="9" rx="3" fill="#FFD166"/><ellipse cx="0" cy="38" rx="38" ry="34" fill="#E0251F"/><ellipse cx="0" cy="38" rx="20" ry="34" fill="none" stroke="#FF8A7A" stroke-width="2.5"/><path d="M0 4v68" stroke="#FF8A7A" stroke-width="2.5"/><rect x="-14" y="70" width="28" height="9" rx="3" fill="#FFD166"/><path d="M-7 80v26M0 80v34M7 80v26" stroke="#FFD166" stroke-width="3" stroke-linecap="round"/></g><g transform="translate(346 150) scale(.82)"><path d="M0-90V0" stroke="#FFD166" stroke-width="2.5"/><rect x="-14" y="-4" width="28" height="9" rx="3" fill="#FFD166"/><ellipse cx="0" cy="38" rx="38" ry="34" fill="#E0251F"/><ellipse cx="0" cy="38" rx="20" ry="34" fill="none" stroke="#FF8A7A" stroke-width="2.5"/><path d="M0 4v68" stroke="#FF8A7A" stroke-width="2.5"/><rect x="-14" y="70" width="28" height="9" rx="3" fill="#FFD166"/><path d="M-7 80v26M0 80v34M7 80v26" stroke="#FFD166" stroke-width="3" stroke-linecap="round"/></g>',
+      'HUT RI': '<rect x="256" y="56" width="6" height="232" rx="3" fill="#E8EEF6"/><circle cx="259" cy="52" r="7" fill="#FFD166"/><path d="M262 68c22-12 44 10 68 0s28-8 48-4v40c-20-4-24-4-48 4s-46-12-68 0Z" fill="#E0251F"/><path d="M262 108c22-12 44 10 68 0s28-8 48-4v40c-20-4-24-4-48 4s-46-12-68 0Z" fill="#fff"/><path transform="translate(320 192) scale(.8)" d="m0-15 4.4 9.6 10.5 1.3-7.7 7.3 2 10.4L0 8.6l-9.2 5 2-10.4-7.7-7.3 10.5-1.3Z" fill="#FFD166"/><g fill="#FFD166"><circle cx="292" cy="212" r="3.5"/><circle cx="352" cy="218" r="3.5"/></g><g fill="#fff"><circle cx="354" cy="178" r="3"/><circle cx="288" cy="176" r="3"/><circle cx="324" cy="228" r="3"/></g>',
+      'GURU': '<g transform="translate(2 38)"><rect x="250" y="212" width="116" height="36" rx="4" fill="#E0251F"/><rect x="262" y="217" width="104" height="16" fill="#fff"/><rect x="260" y="188" width="100" height="24" rx="4" fill="#FFD166"/><rect x="260" y="193" width="90" height="14" fill="#fff"/><rect x="254" y="164" width="106" height="24" rx="4" fill="#5CB3F5"/><rect x="265" y="169" width="95" height="14" fill="#fff"/><path d="M290 124h34l-4 40h-26Z" fill="#CDE6FF"/><path d="M307 126V78M300 126c0-20-8-28-18-34M314 126c0-20 8-26 20-32" stroke="#3FAE7C" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M293 48c5 6 9 6 14-2 5 8 9 8 14 2 3 20-3 32-14 32s-17-12-14-32Z" fill="#FF6B63"/><path d="M268 72c4 4 8 4 11-3 5 6 8 5 11 0 3 16-1 26-9 26s-14-8-13-23Z" fill="#FFD166"/><path d="M326 72c4 5 8 5 11 0 4 7 8 7 12 3 1 15-4 23-12 23s-13-10-11-26Z" fill="#FFB3AD"/></g>',
+      'UMUM': '<g fill="none" stroke="#3FAE7C" stroke-width="5" stroke-linecap="round"><path d="M310 290c0-50-8-90-26-132M311 290c2-40 14-64 32-84"/></g><g fill="#3FAE7C"><path d="M305 236c-26 2-42-8-52-28 26-4 44 6 52 28Z"/><path d="M314 262c8-22 26-32 54-28-10 22-28 32-54 28Z"/></g><g transform="translate(284 140) scale(1.15)"><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(0)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(72)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(144)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(216)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(288)"/><circle r="9" fill="#FFD166"/></g><g transform="translate(346 196) scale(0.85)"><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFF3D6" stroke="#dfe9f5" stroke-width="1" transform="rotate(0)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFF3D6" stroke="#dfe9f5" stroke-width="1" transform="rotate(72)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFF3D6" stroke="#dfe9f5" stroke-width="1" transform="rotate(144)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFF3D6" stroke="#dfe9f5" stroke-width="1" transform="rotate(216)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFF3D6" stroke="#dfe9f5" stroke-width="1" transform="rotate(288)"/><circle r="9" fill="#FFD166"/></g><g transform="translate(336 98) scale(0.6)"><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(0)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(72)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(144)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(216)"/><ellipse cx="0" cy="-17" rx="11" ry="18" fill="#FFFFFF" stroke="#dfe9f5" stroke-width="1" transform="rotate(288)"/><circle r="9" fill="#FFD166"/></g>'
+    };
+    var UCAPAN_UJI = (location.search.match(/[?&]uji=(\d{4}-\d{2}-\d{2})(?:&|$)/) || [])[1] || '';
+    var UCAPAN_ISI = null, UCAPAN_ASLI = { judul: $('uJudul').innerHTML, pesan: $('uPesan').textContent };
+    function tglJakarta(){ return new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); }   // WIB, tidak bergantung zona waktu HP
+    function pasangUcapan(){
+      var hari = UCAPAN_UJI || tglJakarta();
+      var u = (Array.isArray(UCAPAN_ISI) ? UCAPAN_ISI : []).filter(function(x){ return x && x.judul && x.mulai <= hari && hari <= x.selesai; })[0];
+      document.querySelector('.side').classList.toggle('raya', !!u);
+      $('uSapa').hidden = !u; $('uGbr').hidden = !u;
+      if (u) {
+        $('uJudul').textContent = u.judul; $('uPesan').textContent = u.pesan || UCAPAN_ASLI.pesan;
+        $('uGbr').innerHTML = '<svg viewBox="236 44 150 242" focusable="false">' + (GBR_UCAPAN[u.tema] || GBR_UCAPAN.UMUM) + '</svg>';
+      } else { $('uJudul').innerHTML = UCAPAN_ASLI.judul; $('uPesan').textContent = UCAPAN_ASLI.pesan; $('uGbr').innerHTML = ''; }
+    }
+    function muatUcapan(){
+      var simpanan = null;
+      if (!UCAPAN_UJI) { try { simpanan = JSON.parse(baca('ddUcapan') || 'null'); } catch(e){} }
+      if (simpanan && simpanan.isi) { UCAPAN_ISI = simpanan.isi; pasangUcapan(); }
+      if (APP_AKTIF || (simpanan && Date.now() - simpanan.t < 3 * 36e5 && Date.now() >= simpanan.t)) return;
+      fetch(APPS.siswa.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ aksi: 'ucapan', tgl: UCAPAN_UJI }) })
+        .then(function(r){ return r.json(); })
+        .then(function(r){
+          if (!r || !r.ok || !Array.isArray(r.ucapan)) return;
+          UCAPAN_ISI = r.ucapan; pasangUcapan();
+          if (!UCAPAN_UJI) simpan('ddUcapan', JSON.stringify({ t: Date.now(), isi: r.ucapan }));
+        }).catch(function(){});
+    }
+    muatUcapan();
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && !APP_AKTIF) muatUcapan(); });
 
     var MATA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     var MATA_TUTUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg>';
